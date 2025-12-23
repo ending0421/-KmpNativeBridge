@@ -32,24 +32,24 @@ static napi_value GetNativeTime(napi_env env, napi_callback_info info) {
 // 模块初始化
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports) {
-    napi_property_descriptor desc[] = {
+napi_property_descriptor desc[] = {
         { "getNativeTime", nullptr, GetNativeTime, nullptr, nullptr, nullptr, napi_default, nullptr }
-    };
+};
 
-    napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
-    return exports;
+napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+return exports;
 }
 EXTERN_C_END
 
 // 模块定义
 static napi_module demoModule = {
-    .nm_version = 1,
-    .nm_flags = 0,
-    .nm_filename = nullptr,
-    .nm_register_func = Init,
-    .nm_modname = "nativelib",
-    .nm_priv = ((void*)0),
-    .reserved = { 0 },
+        .nm_version = 1,
+        .nm_flags = 0,
+        .nm_filename = nullptr,
+        .nm_register_func = Init,
+        .nm_modname = "nativelib",
+        .nm_priv = ((void*)0),
+        .reserved = { 0 },
 };
 
 // 自动注册模块
