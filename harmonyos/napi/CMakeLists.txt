@@ -9,16 +9,38 @@ if(DEFINED OHOS_SDK_NATIVE)
     include_directories(${OHOS_SDK_NATIVE}/sysroot/usr/include)
 endif()
 
-# 定义共享C++代码的路径（相对于本CMakeLists.txt）
-set(SHARED_CPP_DIR "${PROJECT_SOURCE_DIR}/../../composeApp/src/nativeInterop/cpp")
+# 解析真实的模块路径（即使通过符号链接引用也能正确定位）
+get_filename_component(HARMONYOS_NAPI_LIST_REALPATH "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
+get_filename_component(HARMONYOS_NAPI_DIR "${HARMONYOS_NAPI_LIST_REALPATH}" DIRECTORY)
+get_filename_component(REPO_ROOT "${HARMONYOS_NAPI_DIR}/../.." REALPATH)
+
+set(SHARED_CPP_DIR "${REPO_ROOT}/composeApp/src/nativeInterop/cpp")
+set(SHARED_CPP_SOURCE "${SHARED_CPP_DIR}/native_lib.cpp")
+if(NOT EXISTS "${SHARED_CPP_SOURCE}")
+    message(FATAL_ERROR "Shared native implementation not found at ${SHARED_CPP_SOURCE}")
+endif()
+
+set(HARMONYOS_NAPI_SRC_DIR "${HARMONYOS_NAPI_DIR}/src")
+set(NAPI_BINDING_SOURCE "")
+foreach(candidate
+        "${PROJECT_SOURCE_DIR}/native_lib_napi.cpp"
+        "${PROJECT_SOURCE_DIR}/src/native_lib_napi.cpp"
+        "${HARMONYOS_NAPI_SRC_DIR}/native_lib_napi.cpp")
+    if(NOT NAPI_BINDING_SOURCE AND EXISTS "${candidate}")
+        set(NAPI_BINDING_SOURCE "${candidate}")
+    endif()
+endforeach()
+if(NOT NAPI_BINDING_SOURCE)
+    message(FATAL_ERROR "native_lib_napi.cpp not found. Checked PROJECT_SOURCE_DIR and ${HARMONYOS_NAPI_SRC_DIR}")
+endif()
 
 # 包含共享C++头文件目录
 include_directories(${SHARED_CPP_DIR})
 
 # 添加源文件：NAPI绑定层 + 共享C++实现
 add_library(nativelib SHARED
-    src/native_lib_napi.cpp          # NAPI绑定代码
-    ${SHARED_CPP_DIR}/native_lib.cpp # Android/iOS共享的C++核心实现
+    "${NAPI_BINDING_SOURCE}"         # NAPI绑定代码
+    "${SHARED_CPP_SOURCE}"           # Android/iOS共享的C++核心实现
 )
 
 # 链接系统的 NAPI 库

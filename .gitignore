@@ -17,3 +17,8 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+HarmonyosShell/oh_modules
+HarmonyosShell/.hvigor
+**/.cxx/
+HarmonyosShell/entry/.preview/
+HarmonyosShell/entry/src/main/libs/
