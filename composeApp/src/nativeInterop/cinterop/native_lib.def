@@ -1,0 +1,5 @@
+headers = native_lib.h
+headerFilter = native_lib.h
+package = com.ending0421.kmpnativebridge.native
+compilerOpts = -I../cpp
+staticLibraries = libnative_lib.a
