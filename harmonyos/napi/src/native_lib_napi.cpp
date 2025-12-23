@@ -1,19 +1,6 @@
 #include "napi/native_api.h"
-#include <ctime>
-#include <string>
+#include "native_lib.h"  // 引用共享的C++头文件（Android/iOS/HarmonyOS共享）
 #include <cstdio>
-
-// 原生实现：获取系统时间
-static const char* get_native_date_time() {
-    std::time_t now = std::time(nullptr);
-    char* buf = new char[64];
-    std::strftime(buf, 64, "%Y-%m-%d %H:%M:%S", std::localtime(&now));
-
-    // 添加日志
-    printf("[HarmonyOS NAPI] get_native_date_time() called, result: %s\n", buf);
-
-    return buf;
-}
 
 // NAPI 绑定：获取系统时间
 static napi_value GetNativeTime(napi_env env, napi_callback_info info) {

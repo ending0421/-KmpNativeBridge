@@ -27,6 +27,85 @@ harmonyos/
 
 这与Android (JNI) 和 iOS (cinterop) 形成对比，展示了三种不同的原生桥接技术。
 
+### C++代码复用架构
+
+**重要**: HarmonyOS **复用了Android/iOS的共享C++核心代码**，而非重复实现。
+
+```
+项目根目录/
+├── composeApp/src/nativeInterop/cpp/
+│   ├── native_lib.h              # 共享C++头文件
+│   ├── native_lib.cpp            # 共享C++实现（Android/iOS/HarmonyOS通用）
+│   ├── native_lib_jni.cpp        # Android JNI绑定层
+│   └── CMakeLists.txt            # Android CMake配置
+│
+└── harmonyos/napi/
+    ├── src/native_lib_napi.cpp   # HarmonyOS NAPI绑定层（仅绑定代码）
+    └── CMakeLists.txt            # 引用共享C++代码
+```
+
+**架构分层**:
+
+1. **共享核心层** (`composeApp/src/nativeInterop/cpp/native_lib.cpp`)
+   - 实现跨平台的C++核心逻辑（如获取系统时间）
+   - 使用POSIX标准API，所有平台通用
+   - **Android、iOS、HarmonyOS三平台共享同一份代码**
+
+2. **平台绑定层**
+   - **Android**: `native_lib_jni.cpp` - JNI绑定
+   - **iOS**: 通过cinterop直接调用（无需单独绑定文件）
+   - **HarmonyOS**: `native_lib_napi.cpp` - NAPI绑定
+
+3. **应用层**
+   - **Android**: Kotlin + JNI
+   - **iOS**: Kotlin + cinterop
+   - **HarmonyOS**: ArkTS + NAPI
+
+**代码复用示例**:
+
+```cpp
+// composeApp/src/nativeInterop/cpp/native_lib.cpp（共享）
+const char* get_native_date_time() {
+    std::time_t now = std::time(nullptr);
+    char* buf = new char[64];
+    std::strftime(buf, 64, "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+    return buf;
+}
+
+// harmonyos/napi/src/native_lib_napi.cpp（仅NAPI绑定）
+#include "native_lib.h"  // 引用共享头文件
+
+static napi_value GetNativeTime(napi_env env, napi_callback_info info) {
+    const char* datetime = get_native_date_time();  // 调用共享C++函数
+    napi_value result;
+    napi_create_string_utf8(env, datetime, NAPI_AUTO_LENGTH, &result);
+    delete[] datetime;
+    return result;
+}
+```
+
+**CMake配置**（`harmonyos/napi/CMakeLists.txt`）:
+
+```cmake
+# 定义共享C++代码的路径
+set(SHARED_CPP_DIR "${PROJECT_SOURCE_DIR}/../../composeApp/src/nativeInterop/cpp")
+
+# 包含共享头文件
+include_directories(${SHARED_CPP_DIR})
+
+# 编译：NAPI绑定 + 共享C++核心
+add_library(nativelib SHARED
+    src/native_lib_napi.cpp          # NAPI绑定层
+    ${SHARED_CPP_DIR}/native_lib.cpp # Android/iOS/HarmonyOS共享的C++实现
+)
+```
+
+**优势**:
+- ✅ **零代码重复**: 核心C++逻辑只实现一次
+- ✅ **一致性**: 三个平台使用完全相同的算法
+- ✅ **易维护**: 修改一处，三平台同步更新
+- ✅ **清晰分层**: 核心逻辑与平台绑定分离
+
 ## 实现功能
 
 ### 获取系统时间 (`getNativeTime`)

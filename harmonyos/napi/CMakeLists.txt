@@ -9,8 +9,17 @@ if(DEFINED OHOS_SDK_NATIVE)
     include_directories(${OHOS_SDK_NATIVE}/sysroot/usr/include)
 endif()
 
-# 添加当前目录下的源文件
-add_library(nativelib SHARED native_lib_napi.cpp)
+# 定义共享C++代码的路径（相对于本CMakeLists.txt）
+set(SHARED_CPP_DIR "${PROJECT_SOURCE_DIR}/../../composeApp/src/nativeInterop/cpp")
+
+# 包含共享C++头文件目录
+include_directories(${SHARED_CPP_DIR})
+
+# 添加源文件：NAPI绑定层 + 共享C++实现
+add_library(nativelib SHARED
+    src/native_lib_napi.cpp          # NAPI绑定代码
+    ${SHARED_CPP_DIR}/native_lib.cpp # Android/iOS共享的C++核心实现
+)
 
 # 链接系统的 NAPI 库
 target_link_libraries(nativelib PUBLIC libace_napi.z.so)

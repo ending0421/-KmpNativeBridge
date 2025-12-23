@@ -117,21 +117,90 @@ The project uses an `expect/actual` pattern for Android and iOS platform-specifi
 
 ### Adding New Native Functions
 
-#### For Android & iOS (KMP):
+**重要**: Android、iOS和HarmonyOS **共享同一份C++核心代码** (`composeApp/src/nativeInterop/cpp/native_lib.cpp`)，只需在各平台的绑定层调用即可。
 
-1. Add function declaration to `composeApp/src/nativeInterop/cpp/native_lib.h`
-2. Implement in `composeApp/src/nativeInterop/cpp/native_lib.cpp`
-3. Add to common expect class in `commonMain/kotlin/.../NativeDateTime.kt`
-4. **iOS**: Implement actual class in `iosMain` using cinterop (no changes needed to C++ binding)
-5. **Android**:
-   - Add JNI binding in `native_lib_jni.cpp` with signature `Java_com_ending0421_kmpnativebridge_NativeBridge_<methodName>`
-   - Add external declaration in `androidMain` actual class
+#### 步骤1: 在共享C++代码中实现核心逻辑
 
-#### For HarmonyOS (NAPI):
+1. **声明函数**: 在 `composeApp/src/nativeInterop/cpp/native_lib.h` 添加函数声明
+   ```cpp
+   #ifdef __cplusplus
+   extern "C" {
+   #endif
 
-1. Add NAPI callback function in `harmonyos/napi/src/native_lib_napi.cpp`
-2. Register in the `Init()` function's `napi_property_descriptor` array
-3. Update `harmonyos/arkts/NativeBridge.ets` to expose the new function
+   const char* your_new_function();  // 新函数
+
+   #ifdef __cplusplus
+   }
+   #endif
+   ```
+
+2. **实现函数**: 在 `composeApp/src/nativeInterop/cpp/native_lib.cpp` 实现
+   ```cpp
+   const char* your_new_function() {
+       // 使用跨平台的C++标准库实现
+       // 这段代码会被Android、iOS、HarmonyOS共享
+       return "result";
+   }
+   ```
+
+#### 步骤2: 添加平台绑定层
+
+3. **KMP expect类**: 在 `commonMain/kotlin/.../NativeDateTime.kt` 添加接口
+   ```kotlin
+   expect class NativeBridge() {
+       fun yourNewFunction(): String
+   }
+   ```
+
+4. **iOS actual实现** (`iosMain`):
+   - cinterop会自动生成Kotlin绑定，直接调用C函数
+   ```kotlin
+   actual fun yourNewFunction(): String {
+       return your_new_function()?.toKString() ?: ""
+   }
+   ```
+
+5. **Android actual实现** (`androidMain`):
+   - 在 `native_lib_jni.cpp` 添加JNI绑定:
+   ```cpp
+   JNIEXPORT jstring JNICALL
+   Java_com_ending0421_kmpnativebridge_NativeBridge_yourNewFunction(JNIEnv* env, jobject) {
+       const char* result = your_new_function();  // 调用共享C++函数
+       jstring jresult = env->NewStringUTF(result);
+       delete[] result;
+       return jresult;
+   }
+   ```
+   - 在 `NativeDateTime.android.kt` 添加:
+   ```kotlin
+   external fun yourNewFunction(): String
+   ```
+
+6. **HarmonyOS NAPI绑定** (`harmonyos/napi/src/native_lib_napi.cpp`):
+   - 添加NAPI回调函数:
+   ```cpp
+   #include "native_lib.h"  // 引用共享头文件
+
+   static napi_value YourNewFunction(napi_env env, napi_callback_info info) {
+       const char* result = your_new_function();  // 调用共享C++函数
+       napi_value napi_result;
+       napi_create_string_utf8(env, result, NAPI_AUTO_LENGTH, &napi_result);
+       delete[] result;
+       return napi_result;
+   }
+   ```
+   - 在 `Init()` 函数中注册:
+   ```cpp
+   napi_property_descriptor desc[] = {
+       { "yourNewFunction", nullptr, YourNewFunction, nullptr, nullptr, nullptr, napi_default, nullptr }
+   };
+   ```
+   - 更新 `harmonyos/arkts/NativeBridge.ets` 添加ArkTS封装
+
+**关键点**:
+- ✅ **C++核心代码只写一次**：在 `composeApp/src/nativeInterop/cpp/native_lib.cpp`
+- ✅ **三平台自动共享**：HarmonyOS的CMakeLists.txt已配置引用共享代码
+- ✅ **各平台只需编写桥接代码**：JNI、cinterop、NAPI绑定层
 
 ### C Interop Notes
 
